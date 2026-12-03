@@ -28,8 +28,8 @@ VRChat  <-- OSC / OSCQuery -->  Brücke (Tray)  <-- WebSocket -->  Plugin in Dis
 
 1. `VRChatBridge.plugin.js` aus dem [neuesten Release](https://github.com/DerAgent100/vrchat-discord-bridge/releases/latest)
    in den BetterDiscord-Plugin-Ordner legen und einschalten.
-2. Die Meldung **VRChat-Brücke installieren?** bestätigen. Darf Discord das Programm nicht starten,
-   die genannte Datei einmal doppelklicken. Die Datei ist nicht signiert, Windows kann warnen.
+2. In der Meldung **Download-Seite öffnen** wählen, `VRChatBridge-Setup.exe` herunterladen und einmal
+   doppelklicken. Die Datei ist nicht signiert, Windows kann warnen.
 3. Danach liegt **VRChat Bridge** auf dem Desktop, ein Doppelklick öffnet das Fenster.
 
 **Deinstallieren:** Windows → Installierte Apps → *VRChat Discord Bridge*, oder im Tray-Menü **Deinstallieren**.
