@@ -88,6 +88,8 @@ sealed class Tray : ApplicationContext
         _ = Updater.Run(() => ui.BeginInvoke(Quit));
     }
 
+    public void RequestWindow() => ui.BeginInvoke(ShowWindow);
+
     void ShowWindow()
     {
         if (form == null || form.IsDisposed)
@@ -322,8 +324,17 @@ static class Program
             return;
         }
         using var single = new Mutex(true, "VRChatDiscordBridge", out bool first);
-        if (!first) return;
+        // Ein zweiter Start (Verknüpfung) bittet die laufende Brücke, ihr Fenster zu zeigen.
+        using var show = new EventWaitHandle(false, EventResetMode.AutoReset, "VRChatDiscordBridge-Fenster");
+        if (!first)
+        {
+            show.Set();
+            return;
+        }
         ApplicationConfiguration.Initialize();
-        Application.Run(new Tray(args.Contains("--fenster")));
+        var tray = new Tray(args.Contains("--fenster"));
+        var waiting = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => tray.RequestWindow(), null, -1, false);
+        Application.Run(tray);
+        waiting.Unregister(null);
     }
 }

@@ -43,6 +43,7 @@ static class Installer
             Directory.CreateDirectory(Path.GetDirectoryName(Log.File));
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(Log.File), "eingerichtet"), "");
 
+            CreateShortcut();
             WritePlugin();
             Log.Write("Installiert: Version " + Updater.Current);
             Process.Start(new ProcessStartInfo(Target) { UseShellExecute = true });
@@ -52,6 +53,25 @@ static class Installer
             Log.Write("Installation fehlgeschlagen: " + e);
             MessageBox.Show("Installation fehlgeschlagen: " + e.Message, "VRChat Bridge");
         }
+    }
+
+    /// Desktop-Verknüpfung nur einmal anlegen, damit sie gelöscht bleibt, wenn der Nutzer sie entfernt.
+    static void CreateShortcut()
+    {
+        var marker = Path.Combine(Path.GetDirectoryName(Log.File), "verknuepfung");
+        if (File.Exists(marker)) return;
+        try
+        {
+            var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+            var link = shell.CreateShortcut(Path.Combine(desktop, "VRChat Bridge.lnk"));
+            link.TargetPath = Target;
+            link.WorkingDirectory = Folder;
+            link.Description = "VRChat Discord Bridge öffnen";
+            link.Save();
+            File.WriteAllText(marker, "");
+        }
+        catch (Exception e) { Log.Write("Verknüpfung nicht angelegt: " + e.Message); }
     }
 
     /// Legt das mitgelieferte Plugin in BetterDiscord ab, aber nie über eine neuere Version.
