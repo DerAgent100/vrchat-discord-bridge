@@ -1,0 +1,64 @@
+# VRChat Discord Bridge
+
+Discord (mit BetterDiscord) aus VRChat über das Avatar-Menü steuern.
+
+```
+VRChat  <-- OSC / OSCQuery -->  Brücke (Tray)  <-- WebSocket -->  Plugin in Discord
+```
+
+## Funktionen
+
+- Mute und Deafen, mit Rückmeldung ins Avatar-Menü
+- Auflegen
+- 8 Favoriten-Voice-Channels
+- Eingehende Anrufe annehmen oder ablehnen
+- Keine festen OSC-Ports: VRChat und Brücke finden sich über OSCQuery
+
+## Voraussetzungen
+
+- Windows, BetterDiscord, VRChat auf demselben PC
+- .NET 10 SDK zum Bauen
+
+## Bauen und starten
+
+```powershell
+dotnet publish bridge -c Release -o publish
+```
+
+```powershell
+Start-Process .\publish\VRChatBridge.exe
+```
+
+```powershell
+Copy-Item .\plugin\VRChatBridge.plugin.js "$env:APPDATA\BetterDiscord\plugins\"
+```
+
+Danach:
+
+1. In Discord unter BetterDiscord → Plugins **VRChatBridge** einschalten.
+2. In VRChat im Aktionsmenü **Options → OSC → Enabled** einschalten.
+3. Rechtsklick auf einen Voice-Channel → **VRChat-Favorit** → Platz wählen.
+4. Avatar einrichten: [Anleitung](docs/avatar-anleitung.md).
+
+Die Brücke trägt sich beim ersten Start in den Windows-Autostart ein (im Tray-Menü abschaltbar).
+Wird der Ordner verschoben, Autostart einmal aus- und wieder einschalten.
+
+## Tray-Symbol
+
+| Farbe | Bedeutung |
+|---|---|
+| Türkis | Discord und VRChat verbunden |
+| Gelb | Discord verbunden, VRChat nicht gefunden |
+| Rot | Plugin nicht verbunden oder Fehler |
+
+## Sicherheit und Netzwerk
+
+- OSC, OSCQuery (HTTP) und WebSocket hören nur auf `127.0.0.1`.
+- Der WebSocket verlangt ein bei jedem Start neu erzeugtes Token.
+- Die Anmeldung per mDNS (UDP 5353) kann im Heimnetz als Name sichtbar sein.
+- Protokoll: `%LOCALAPPDATA%\VRChatDiscordBridge\protokoll.log`
+
+## Hinweis
+
+BetterDiscord verstößt gegen die Nutzungsbedingungen von Discord. Benutzung auf eigenes Risiko.
+Das Plugin nutzt undokumentierte Discord-Funktionen, die nach Updates ausfallen können.
