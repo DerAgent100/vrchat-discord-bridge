@@ -24,7 +24,27 @@ VRChat  <-- OSC / OSCQuery -->  Brücke (Tray)  <-- WebSocket -->  Plugin in Dis
 - Windows, BetterDiscord, VRChat auf demselben PC
 - .NET 10 SDK zum Bauen
 
-## Bauen und starten
+## Installation
+
+1. `VRChatBridge.plugin.js` aus dem [neuesten Release](https://github.com/DerAgent100/vrchat-discord-bridge/releases/latest)
+   in den BetterDiscord-Plugin-Ordner legen und einschalten.
+2. Die Meldung **VRChat-Brücke installieren?** bestätigen. Darf Discord das Programm nicht starten,
+   die genannte Datei einmal doppelklicken. Die Datei ist nicht signiert, Windows kann warnen.
+
+**Automatische Updates:** Die installierte Brücke (`%LOCALAPPDATA%ProgramsVRChatBridge`) prüft beim Start und
+alle 6 Stunden das neueste GitHub-Release und installiert es **ohne Nachfrage**, samt Plugin-Datei.
+Läuft VRChat, wartet sie, bis es beendet ist. Die Prüfsumme schützt vor beschädigten Downloads,
+nicht vor einem übernommenen GitHub-Konto.
+
+### Neues Release veröffentlichen
+
+Versionsnummer in `bridge/VRChatBridge.csproj` und `@version` im Plugin erhöhen, committen, dann:
+
+```powershell
+git tag v1.2.1; git push; git push --tags
+```
+
+## Selbst bauen und starten
 
 ```powershell
 dotnet publish bridge -c Release -o publish
