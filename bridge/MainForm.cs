@@ -30,6 +30,7 @@ sealed class MainForm : Form
     {
         this.app = app;
         Text = "VRChat Bridge";
+        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath);
         ClientSize = new Size(640, 460);
         MinimumSize = new Size(560, 420);
         StartPosition = FormStartPosition.CenterScreen;

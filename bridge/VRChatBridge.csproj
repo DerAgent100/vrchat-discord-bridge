@@ -7,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>VRChatBridge</AssemblyName>
     <RootNamespace>VRChatBridge</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <Version>1.2.1</Version>
   </PropertyGroup>
   <ItemGroup>

@@ -73,6 +73,8 @@ sealed class Tray : ApplicationContext
             new ToolStripMenuItem("Protokoll öffnen", null, (_, _) => OpenLog()),
             new ToolStripMenuItem("Neu verbinden", null, (_, _) => Connect()),
             autostart,
+            new ToolStripMenuItem("Deinstallieren", null, (_, _) => Process.Start(Installer.Target, "--uninstall"))
+                { Visible = Installer.IsInstalled },
             new ToolStripMenuItem("Beenden", null, (_, _) => Quit())
         });
         icon.ContextMenuStrip = menu;
@@ -318,6 +320,12 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Contains("--uninstall"))
+        {
+            ApplicationConfiguration.Initialize();
+            Installer.Uninstall(args.Contains("--silent"));
+            return;
+        }
         if (args.Contains("--install") || Path.GetFileNameWithoutExtension(Environment.ProcessPath).StartsWith("VRChatBridge-Setup"))
         {
             Installer.Install();

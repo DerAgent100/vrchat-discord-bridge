@@ -17,6 +17,12 @@ static class Installer
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "VRChatBridge");
     public static readonly string Target = Path.Combine(Folder, "VRChatBridge.exe");
 
+    const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VRChatDiscordBridge";
+
+    static string ShortcutFile => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "VRChat Bridge.lnk");
+    static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
     public static bool IsInstalled => string.Equals(Environment.ProcessPath, Target, StringComparison.OrdinalIgnoreCase);
 
     public static void Install()
@@ -24,12 +30,7 @@ static class Installer
         try
         {
             bool update = File.Exists(Target);
-            foreach (var other in Process.GetProcessesByName("VRChatBridge"))
-            {
-                if (other.Id == Environment.ProcessId) continue;
-                other.Kill();
-                other.WaitForExit(10_000);
-            }
+            StopOthers();
             Directory.CreateDirectory(Folder);
             for (int attempt = 1; ; attempt++)
             {
@@ -44,6 +45,7 @@ static class Installer
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(Log.File), "eingerichtet"), "");
 
             CreateShortcut();
+            Register();
             WritePlugin();
             Log.Write("Installiert: Version " + Updater.Current);
             Process.Start(new ProcessStartInfo(Target) { UseShellExecute = true });
@@ -55,6 +57,82 @@ static class Installer
         }
     }
 
+    static void StopOthers()
+    {
+        foreach (var other in Process.GetProcessesByName("VRChatBridge"))
+        {
+            if (other.Id == Environment.ProcessId) continue;
+            other.Kill();
+            other.WaitForExit(10_000);
+        }
+    }
+
+    /// Eintrag unter Windows "Installierte Apps".
+    static void Register()
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(UninstallKey);
+        key.SetValue("DisplayName", "VRChat Discord Bridge");
+        key.SetValue("DisplayVersion", Updater.Current.ToString());
+        key.SetValue("DisplayIcon", Target);
+        key.SetValue("Publisher", "DerAgent100");
+        key.SetValue("InstallLocation", Folder);
+        key.SetValue("UninstallString", $"\"{Target}\" --uninstall");
+        key.SetValue("NoModify", 1);
+        key.SetValue("NoRepair", 1);
+    }
+
+    /// Entfernt Programm, Autostart, Verknüpfung und Plugin. Einstellungen nur auf Wunsch.
+    public static void Uninstall(bool silent)
+    {
+        bool deleteSettings = false;
+        if (!silent)
+        {
+            if (MessageBox.Show("VRChat Bridge samt BetterDiscord-Plugin deinstallieren?", "VRChat Bridge",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            deleteSettings = MessageBox.Show("Auch deine Einstellungen, Favoriten und das Protokoll löschen?", "VRChat Bridge",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+        try
+        {
+            StopOthers();
+            using (var key = Registry.CurrentUser.OpenSubKey(RunKey, true)) key?.DeleteValue(RunName, false);
+            Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
+            File.Delete(ShortcutFile);
+
+            var plugins = Path.Combine(AppData, "BetterDiscord", "plugins");
+            if (Directory.Exists(plugins)) File.Delete(Path.Combine(plugins, "VRChatBridge.plugin.js"));
+            File.Delete(Path.Combine(AppData, "BetterDiscord", "data", "VRChatBridge.link.json"));
+
+            var data = Path.GetDirectoryName(Log.File);
+            if (deleteSettings)
+            {
+                if (Directory.Exists(data)) Directory.Delete(data, true);
+                File.Delete(Path.Combine(plugins, "VRChatBridge.config.json"));
+            }
+            else
+            {
+                // Eine spätere Neuinstallation soll Verknüpfung und Autostart wieder anlegen.
+                File.Delete(Path.Combine(data, "verknuepfung"));
+                Log.Write("Deinstalliert");
+            }
+            if (!silent) MessageBox.Show("VRChat Bridge wurde deinstalliert.", "VRChat Bridge");
+
+            // Die laufende EXE kann sich nicht selbst löschen: das erledigt cmd nach dem Beenden.
+            if (Directory.Exists(Folder))
+                Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping 127.0.0.1 -n 4 >nul & rmdir /s /q \"{Folder}\"")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WorkingDirectory = Path.GetTempPath()
+                });
+        }
+        catch (Exception e)
+        {
+            Log.Write("Deinstallation fehlgeschlagen: " + e);
+            if (!silent) MessageBox.Show("Deinstallation fehlgeschlagen: " + e.Message, "VRChat Bridge");
+        }
+    }
+
     /// Desktop-Verknüpfung nur einmal anlegen, damit sie gelöscht bleibt, wenn der Nutzer sie entfernt.
     static void CreateShortcut()
     {
@@ -62,9 +140,8 @@ static class Installer
         if (File.Exists(marker)) return;
         try
         {
-            var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-            var link = shell.CreateShortcut(Path.Combine(desktop, "VRChat Bridge.lnk"));
+            var link = shell.CreateShortcut(ShortcutFile);
             link.TargetPath = Target;
             link.WorkingDirectory = Folder;
             link.Description = "VRChat Discord Bridge öffnen";
