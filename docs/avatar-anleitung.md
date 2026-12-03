@@ -1,5 +1,17 @@
 # Avatar einrichten (Unity)
 
+## Schnellweg: Menü automatisch erzeugen
+
+1. `unity/Editor/VRChatBridgeMenu.cs` in deinem Unity-Projekt nach `Assets/Editor/` legen.
+2. **Tools → VRChat Bridge → Menü erzeugen**. Die Dateien landen in `Assets/VRChatBridge/`.
+3. Mit VRCFury: auf dem Avatar ein leeres Objekt anlegen, **Add Component → VRCFury → Full Controller**,
+   unter *Menus* `DC_Menu`, unter *Parameters* `DC_Parameters` eintragen und bei
+   **Global Parameters** `*` hinzufügen (sonst benennt VRCFury die Parameter um).
+4. Hochladen, danach in VRChat **Options → OSC → Reset Config**.
+
+Das Skript nutzt `DCMUTE`, `DiscordDeafen`, `DCVC` (1–8 Favoriten, 9 Auflegen) und `DC/Call`.
+Genauso müssen die Einträge im Fenster der Brücke lauten. Die Standardnamen unten gelten nur für den Handaufbau.
+
 Die Namen unten sind der Standard. Im Fenster der Brücke (Tab **Parameter**) lassen sie sich ändern.
 
 ## Zusätzliche Aktionen
