@@ -19,7 +19,7 @@ public sealed class PluginServer : IDisposable
 
     public bool Connected => client?.State == WebSocketState.Open;
     public event Action StatusChanged;
-    public event Action<bool, bool> State;
+    public event Action<JsonElement> Message;
 
     public PluginServer(int oscPort, int httpPort)
     {
@@ -67,17 +67,20 @@ public sealed class PluginServer : IDisposable
 
     async Task Receive(WebSocket socket)
     {
-        var buffer = new byte[4096];
+        var buffer = new byte[8192];
+        var message = new MemoryStream();
         try
         {
             while (socket.State == WebSocketState.Open)
             {
                 var result = await socket.ReceiveAsync(buffer.AsMemory(), CancellationToken.None);
-                if (result.MessageType == WebSocketMessageType.Close || !result.EndOfMessage) break;
-                using var json = JsonDocument.Parse(buffer.AsMemory(0, result.Count));
-                var root = json.RootElement;
-                if (root.GetProperty("type").GetString() == "state")
-                    State?.Invoke(root.GetProperty("mute").GetBoolean(), root.GetProperty("deafen").GetBoolean());
+                if (result.MessageType == WebSocketMessageType.Close) break;
+                message.Write(buffer, 0, result.Count);
+                if (message.Length > 1_000_000) break;
+                if (!result.EndOfMessage) continue;
+                using var json = JsonDocument.Parse(message.ToArray());
+                message.SetLength(0);
+                Message?.Invoke(json.RootElement.Clone());
             }
         }
         catch (Exception e) { Log.Write("Plugin-Empfang: " + e.Message); }

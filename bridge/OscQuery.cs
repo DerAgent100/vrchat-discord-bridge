@@ -7,14 +7,14 @@ namespace VRChatBridge;
 /// Meldet die Brücke per OSCQuery an, empfängt OSC und findet VRChat.
 public sealed class VrchatLink : IDisposable
 {
-    const string Prefix = "/avatar/parameters/DC/";
-
     readonly UdpClient udp;
     readonly OSCQueryService service;
     readonly System.Threading.Timer timer;
     IPEndPoint target;
     DateTime ignoreUntil = DateTime.MinValue;
-    bool? mute, deafen;
+    volatile IReadOnlyList<Mapping> mappings = Array.Empty<Mapping>();
+    readonly HashSet<string> endpoints = new();
+    Dictionary<string, bool> state;
     int searching;
     volatile bool disposed;
 
@@ -24,7 +24,7 @@ public sealed class VrchatLink : IDisposable
     public event Action StatusChanged;
     public event Action<object> Command;
 
-    public VrchatLink()
+    public VrchatLink(IReadOnlyList<Mapping> initial)
     {
         udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         OscPort = ((IPEndPoint)udp.Client.LocalEndPoint).Port;
@@ -44,11 +44,7 @@ public sealed class VrchatLink : IDisposable
 
         // Ohne diese Einträge schickt VRChat keine Avatar-Daten.
         service.AddEndpoint<string>("/avatar/change", Attributes.AccessValues.WriteOnly);
-        service.AddEndpoint<bool>(Prefix + "Mute", Attributes.AccessValues.WriteOnly);
-        service.AddEndpoint<bool>(Prefix + "Deafen", Attributes.AccessValues.WriteOnly);
-        service.AddEndpoint<bool>(Prefix + "Hangup", Attributes.AccessValues.WriteOnly);
-        service.AddEndpoint<int>(Prefix + "Fav", Attributes.AccessValues.WriteOnly);
-        service.AddEndpoint<int>(Prefix + "Call", Attributes.AccessValues.WriteOnly);
+        SetMappings(initial);
 
         _ = Receive();
         timer = new System.Threading.Timer(_ => _ = FindVrchat(), null, 500, 4000);
@@ -77,37 +73,61 @@ public sealed class VrchatLink : IDisposable
             _ = Task.Delay(1000).ContinueWith(_ => SendState());
             return;
         }
-        if (!address.StartsWith(Prefix) || DateTime.UtcNow < ignoreUntil) return;
+        if (DateTime.UtcNow < ignoreUntil) return;
 
-        bool on = value switch { bool b => b, int i => i != 0, float f => f > 0.5f, _ => false };
-        int number = value switch { int i => i, float f => (int)Math.Round(f), _ => 0 };
+        bool on = value switch { bool b => b, int i => i != 0, float x => x > 0.5f, _ => false };
+        int number = value switch { bool b => b ? 1 : 0, int i => i, float x => (int)Math.Round(x), _ => 0 };
 
-        object command = address[Prefix.Length..] switch
+        foreach (var m in mappings)
         {
-            "Mute" => new { type = "cmd", cmd = "mute", value = on },
-            "Deafen" => new { type = "cmd", cmd = "deafen", value = on },
-            "Hangup" when on => new { type = "cmd", cmd = "hangup" },
-            "Fav" when number is >= 1 and <= 8 => new { type = "cmd", cmd = "fav", slot = number },
-            "Call" when number is 1 or 2 => new { type = "cmd", cmd = "call", accept = number == 1 },
-            _ => null
-        };
-        if (command != null) Command?.Invoke(command);
+            if (m.Address != address) continue;
+            bool active = m.Type == "Int" ? number == m.Value : on;
+            object command = m.Action switch
+            {
+                "mute" or "deafen" or "ptt" or "camera" => new { type = "cmd", cmd = m.Action, value = active },
+                _ when !active => null,
+                "hangup" or "streamstop" => new { type = "cmd", cmd = m.Action },
+                "accept" or "decline" => new { type = "cmd", cmd = "call", accept = m.Action == "accept" },
+                _ => new { type = "cmd", cmd = "fav", slot = int.Parse(m.Action[3..]) }
+            };
+            if (command == null) continue;
+            Log.Write($"{m.Name} = {value} -> {Settings.Actions.First(a => a.Id == m.Action).Label}");
+            Command?.Invoke(command);
+        }
+    }
+
+    /// Neue Zuordnung übernehmen und bei VRChat anmelden.
+    public void SetMappings(IReadOnlyList<Mapping> next)
+    {
+        foreach (var address in endpoints) service.RemoveEndpoint(address);
+        endpoints.Clear();
+        foreach (var m in next)
+        {
+            if (!endpoints.Add(m.Address)) continue;
+            if (m.Type == "Int") service.AddEndpoint<int>(m.Address, Attributes.AccessValues.WriteOnly);
+            else service.AddEndpoint<bool>(m.Address, Attributes.AccessValues.WriteOnly);
+        }
+        mappings = next.ToArray();
+        SendState();
     }
 
     /// Zustand aus Discord merken und ins Avatar-Menü schreiben.
-    public void SetState(bool newMute, bool newDeafen)
+    public void SetState(bool mute, bool deafen, bool camera)
     {
-        mute = newMute;
-        deafen = newDeafen;
+        state = new() { ["mute"] = mute, ["deafen"] = deafen, ["camera"] = camera };
         SendState();
     }
 
     void SendState()
     {
         var to = target;
-        if (to == null || mute == null || disposed) return;
-        Send(Osc.Bool(Prefix + "Mute", mute.Value), to);
-        Send(Osc.Bool(Prefix + "Deafen", deafen.Value), to);
+        var current = state;
+        if (to == null || current == null || disposed) return;
+        foreach (var m in mappings)
+        {
+            if (!current.TryGetValue(m.Action, out bool on)) continue;
+            Send(m.Type == "Int" ? Osc.Int(m.Address, on ? m.Value : 0) : Osc.Bool(m.Address, on), to);
+        }
     }
 
     void Send(byte[] data, IPEndPoint to)

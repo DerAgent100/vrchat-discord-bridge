@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using Microsoft.Win32;
 
 namespace VRChatBridge;
@@ -11,9 +12,23 @@ static class Log
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "VRChatDiscordBridge", "protokoll.log");
     static readonly object Gate = new();
+    static readonly Queue<string> Lines = new();
+    public static event Action<string> Added;
+
+    public static string[] Recent()
+    {
+        lock (Gate) return Lines.ToArray();
+    }
 
     public static void Write(string text)
     {
+        string line = $"{DateTime.Now:HH:mm:ss} {text}";
+        lock (Gate)
+        {
+            Lines.Enqueue(line);
+            if (Lines.Count > 200) Lines.Dequeue();
+        }
+        Added?.Invoke(line);
         lock (Gate)
         {
             try
@@ -29,6 +44,10 @@ static class Log
 
 sealed class Tray : ApplicationContext
 {
+    public Settings Settings { get; } = Settings.Load();
+    public List<(string Id, string Label)> Channels { get; private set; } = new();
+    MainForm form;
+
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string RunName = "VRChatDiscordBridge";
 
@@ -42,7 +61,7 @@ sealed class Tray : ApplicationContext
     PluginServer server;
     string error;
 
-    public Tray()
+    public Tray(bool showWindow)
     {
         _ = ui.Handle; // für BeginInvoke aus Hintergrund-Threads
 
@@ -50,19 +69,132 @@ sealed class Tray : ApplicationContext
         menu.Items.AddRange(new ToolStripItem[]
         {
             discord, vrchat, ports, new ToolStripSeparator(),
+            new ToolStripMenuItem("Fenster öffnen", null, (_, _) => ShowWindow()),
             new ToolStripMenuItem("Protokoll öffnen", null, (_, _) => OpenLog()),
             new ToolStripMenuItem("Neu verbinden", null, (_, _) => Connect()),
             autostart,
             new ToolStripMenuItem("Beenden", null, (_, _) => Quit())
         });
         icon.ContextMenuStrip = menu;
+        icon.DoubleClick += (_, _) => ShowWindow();
 
         FirstRunAutostart();
         using (var key = Registry.CurrentUser.OpenSubKey(RunKey))
             autostart.Checked = key?.GetValue(RunName) != null;
-        autostart.CheckedChanged += (_, _) => SetAutostart(autostart.Checked);
+        autostart.CheckedChanged += (_, _) => { SetAutostart(autostart.Checked); form?.Reload(); };
 
         Connect();
+        if (showWindow) ShowWindow();
+    }
+
+    void ShowWindow()
+    {
+        if (form == null || form.IsDisposed)
+        {
+            form = new MainForm(this);
+            form.FormClosed += (_, _) => form = null;
+        }
+        form.Show();
+        form.WindowState = FormWindowState.Normal;
+        form.Activate();
+        RequestChannels();
+    }
+
+    public bool Autostart
+    {
+        get => autostart.Checked;
+        set => autostart.Checked = value;
+    }
+
+    public void RequestChannels() => server?.Send(new { type = "requestChannels" });
+
+    public string StatusText() => string.Join(Environment.NewLine + Environment.NewLine,
+        discord.Text, vrchat.Text, ports.Text, "Mikro: " + (micMuted == null ? "-" : micMuted.Value ? "stumm" : "an"));
+
+    bool? micMuted;
+
+    public void SetMappings(List<Mapping> mappings)
+    {
+        Settings.Mappings = mappings;
+        Settings.Save();
+        link?.SetMappings(mappings);
+        Log.Write("Parameter-Zuordnung übernommen");
+    }
+
+    public void SetFavorite(string slot, string id)
+    {
+        var next = new Dictionary<string, string>(Settings.Favorites);
+        if (id == null) next.Remove(slot);
+        else next[slot] = id;
+        Settings.Favorites = next;
+        Publish();
+    }
+
+    public void SetToasts(bool on)
+    {
+        Settings.Toasts = on;
+        Publish();
+    }
+
+    /// Speichern und an Plugin und Fenster weitergeben.
+    void Publish()
+    {
+        Settings.Save();
+        server?.Send(Settings.ForPlugin());
+        form?.Reload();
+    }
+
+    void OnPlugin(JsonElement message)
+    {
+        try
+        {
+            switch (message.GetProperty("type").GetString())
+            {
+                case "state":
+                    bool mute = message.GetProperty("mute").GetBoolean();
+                    bool deafen = message.GetProperty("deafen").GetBoolean();
+                    micMuted = mute || deafen;
+                    link?.SetState(mute, deafen, message.TryGetProperty("camera", out var cam) && cam.GetBoolean());
+                    form?.Reload();
+                    break;
+                case "channels":
+                    Channels = message.GetProperty("list").EnumerateArray()
+                        .Select(c => (c.GetProperty("id").GetString(), c.GetProperty("label").GetString())).ToList();
+                    form?.Reload();
+                    break;
+                case "setFavorite":
+                    var id = message.GetProperty("id");
+                    SetFavorite(message.GetProperty("slot").GetString(), id.ValueKind == JsonValueKind.Null ? null : id.GetString());
+                    break;
+                case "setToasts":
+                    SetToasts(message.GetProperty("value").GetBoolean());
+                    break;
+                case "import":
+                    if (Settings.Imported) break;
+                    var favorites = message.GetProperty("favorites").Deserialize<Dictionary<string, string>>();
+                    foreach (var pair in Settings.Favorites) favorites[pair.Key] = pair.Value;
+                    Settings.Favorites = favorites;
+                    Settings.Toasts = message.GetProperty("toasts").GetBoolean();
+                    Settings.Imported = true;
+                    Publish();
+                    break;
+                case "result":
+                    Log.Write("Discord: " + message.GetProperty("text").GetString());
+                    break;
+            }
+        }
+        catch (Exception e) { Log.Write("Nachricht vom Plugin ungültig: " + e.Message); }
+    }
+
+    void PluginChanged()
+    {
+        if (server?.Connected == true)
+        {
+            server.Send(Settings.ForPlugin());
+            RequestChannels();
+        }
+        else micMuted = null;
+        Changed();
     }
 
     void Connect()
@@ -71,14 +203,14 @@ sealed class Tray : ApplicationContext
         error = null;
         try
         {
-            link = new VrchatLink();
+            link = new VrchatLink(Settings.Mappings);
             server = new PluginServer(link.OscPort, link.HttpPort);
             var currentServer = server;
-            var currentLink = link;
             link.Command += currentServer.Send;
-            server.State += currentLink.SetState;
+            // Plugin-Ereignisse laufen auf dem UI-Thread, damit Einstellungen nur dort geändert werden.
+            server.Message += message => ui.BeginInvoke(() => OnPlugin(message));
             link.StatusChanged += Changed;
-            server.StatusChanged += Changed;
+            server.StatusChanged += () => ui.BeginInvoke(PluginChanged);
             Log.Write($"Brücke gestartet (OSC {link.OscPort}, OSCQuery {link.HttpPort})");
         }
         catch (Exception e)
@@ -112,6 +244,7 @@ sealed class Tray : ApplicationContext
         icon.Icon = MakeIcon(color);
         old?.Dispose();
         icon.Text = $"VRChat-Brücke: {discord.Text}";
+        form?.Reload();
     }
 
     [DllImport("user32.dll")]
@@ -180,11 +313,11 @@ sealed class Tray : ApplicationContext
 static class Program
 {
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         using var single = new Mutex(true, "VRChatDiscordBridge", out bool first);
         if (!first) return;
         ApplicationConfiguration.Initialize();
-        Application.Run(new Tray());
+        Application.Run(new Tray(args.Contains("--fenster")));
     }
 }

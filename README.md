@@ -12,6 +12,10 @@ VRChat  <-- OSC / OSCQuery -->  Brücke (Tray)  <-- WebSocket -->  Plugin in Dis
 - Auflegen
 - 8 Favoriten-Voice-Channels
 - Eingehende Anrufe annehmen oder ablehnen
+- Push-to-Talk (Mikro offen, solange der Parameter an ist), Kamera an/aus, Bildschirmübertragung beenden
+- Frei zuordenbare Parameter (Name, Typ, Wert, Aktion)
+- Fenster mit Parametern, Status, Favoriten, Protokoll und Optionen
+- Favoriten und Einblendungen werden zwischen Fenster und Plugin abgeglichen
 - Keine festen OSC-Ports: VRChat und Brücke finden sich über OSCQuery
 
 ## Voraussetzungen
@@ -42,6 +46,12 @@ Danach:
 
 Die Brücke trägt sich beim ersten Start in den Windows-Autostart ein (im Tray-Menü abschaltbar).
 Wird der Ordner verschoben, Autostart einmal aus- und wieder einschalten.
+
+## Fenster
+
+Doppelklick auf das Tray-Symbol (oder „Fenster öffnen“). Änderungen an Parametern gelten nach **Übernehmen**.
+Die Brücke speichert alles in `%LOCALAPPDATA%\VRChatDiscordBridge\einstellungen.json`.
+Ist die Brücke aus, lassen sich Favoriten im Plugin nicht ändern.
 
 ## Tray-Symbol
 

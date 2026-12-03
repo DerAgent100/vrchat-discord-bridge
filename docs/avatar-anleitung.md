@@ -1,5 +1,13 @@
 # Avatar einrichten (Unity)
 
+Die Namen unten sind der Standard. Im Fenster der Brücke (Tab **Parameter**) lassen sie sich ändern.
+
+## Zusätzliche Aktionen
+
+Push-to-Talk, Kamera und „Bildschirmübertragung beenden“ sind nicht vorbelegt. Lege dafür im Avatar
+einen Bool-Parameter an (z. B. `DC/PTT` als Button, `DC/Camera` als Toggle, `DC/StreamStop` als Button)
+und trage ihn im Fenster der Brücke mit der passenden Aktion ein.
+
 ## Parameter
 
 In den Expression Parameters anlegen. **Network Synced aus** (nur lokal nötig, kostet dann keinen Sync-Speicher), **Saved aus**.

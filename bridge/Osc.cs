@@ -59,6 +59,17 @@ public static class Osc
         return bytes.ToArray();
     }
 
+    public static byte[] Int(string address, int value)
+    {
+        var bytes = new List<byte>();
+        Add(bytes, address);
+        Add(bytes, ",i");
+        var number = new byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(number, value);
+        bytes.AddRange(number);
+        return bytes.ToArray();
+    }
+
     static void Add(List<byte> bytes, string s)
     {
         bytes.AddRange(Encoding.UTF8.GetBytes(s));
