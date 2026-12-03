@@ -96,5 +96,5 @@ public sealed class Settings
         catch (Exception e) { Log.Write("Einstellungen nicht gespeichert: " + e.Message); }
     }
 
-    public object ForPlugin() => new { type = "settings", favorites = Favorites, toasts = Toasts, imported = Imported };
+    public object ForPlugin() => new { type = "settings", version = Updater.Current.ToString(), favorites = Favorites, toasts = Toasts, imported = Imported };
 }

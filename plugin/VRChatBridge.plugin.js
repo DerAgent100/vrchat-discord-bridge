@@ -2,7 +2,7 @@
  * @name VRChatBridge
  * @author DerAgent100
  * @description Steuert Mute, Deafen, Voice-Channels und Anrufe aus VRChat (braucht die VRChatBridge-Brücke).
- * @version 1.2.3
+ * @version 1.2.4
  * @source https://github.com/DerAgent100/vrchat-discord-bridge
  */
 
@@ -121,6 +121,7 @@ module.exports = class VRChatBridge {
             if (!this.running || this.socket !== socket) return;
             this.socket = null;
             this.vrchat = false;
+            this.bridgeVersion = null;
             this.render();
             again();
         };
@@ -171,6 +172,8 @@ module.exports = class VRChatBridge {
             return;
         }
         if (message.type === "settings") {
+            this.bridgeVersion = message.version;
+            this.render();
             // Die Brücke ist die führende Stelle; hier nur eine Kopie für die Anzeige.
             if (!message.imported) return;
             this.favorites = message.favorites;
@@ -352,7 +355,7 @@ module.exports = class VRChatBridge {
         const muted = this.stores.media.isSelfMute() || this.stores.media.isSelfDeaf();
         const status = el("div", "vrcb-grid");
         status.append(
-            box("Brücke", this.connected ? "verbunden" : "getrennt", this.connected),
+            box("Brücke", this.connected ? `verbunden · ${this.bridgeVersion ? "v" + this.bridgeVersion : "Version unbekannt"}` : "getrennt", this.connected),
             box("VRChat", this.vrchat ? "verbunden" : "nicht gefunden", this.vrchat),
             box("Mikro", muted ? "stumm" : "an", !muted)
         );
