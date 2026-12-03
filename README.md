@@ -17,6 +17,7 @@ VRChat  <-- OSC / OSCQuery -->  Brücke (Tray)  <-- WebSocket -->  Plugin in Dis
 - Fenster mit Parametern, Status, Favoriten, Protokoll und Optionen
 - Favoriten und Einblendungen werden zwischen Fenster und Plugin abgeglichen
 - Keine festen OSC-Ports: VRChat und Brücke finden sich über OSCQuery
+- Sendet VRChat nichts an die Brücke, fragt sie die Werte selbst bei VRChat ab (sehr kurzes Antippen kann dann verloren gehen)
 
 ## Voraussetzungen
 

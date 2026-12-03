@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using VRC.OSCQuery;
 
 namespace VRChatBridge;
@@ -36,7 +37,7 @@ public sealed class VrchatLink : IDisposable
             .WithOscIP(IPAddress.Loopback)
             .WithTcpPort(HttpPort)
             .WithUdpPort(OscPort)
-            .WithServiceName("VRChatDiscordBridge")
+            .WithServiceName("VRChatDiscordBridge-" + Random.Shared.Next(0x1000, 0xFFFF).ToString("X4"))
             .StartHttpServer()
             .AdvertiseOSC()
             .AdvertiseOSCQuery()
@@ -48,6 +49,7 @@ public sealed class VrchatLink : IDisposable
 
         _ = Receive();
         timer = new System.Threading.Timer(_ => _ = FindVrchat(), null, 500, 4000);
+        _ = Poll();
     }
 
     async Task Receive()
@@ -64,7 +66,25 @@ public sealed class VrchatLink : IDisposable
         }
     }
 
+    bool received;
+
+    // Ausweichweg: sendet VRChat nichts an uns, lesen wir die Werte selbst bei VRChat ab.
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(1) };
+    readonly Dictionary<string, object> polled = new();
+    volatile int vrchatHttp;
+
     void Handle(string address, object value)
+    {
+        if (!received)
+        {
+            received = true;
+            Log.Write("Erste OSC-Daten empfangen: " + address);
+        }
+
+        Dispatch(address, value);
+    }
+
+    void Dispatch(string address, object value)
     {
         if (address == "/avatar/change")
         {
@@ -130,6 +150,55 @@ public sealed class VrchatLink : IDisposable
         }
     }
 
+    async Task Poll()
+    {
+        bool announced = false;
+        while (!disposed)
+        {
+            await Task.Delay(150);
+            int port = vrchatHttp;
+            // Kommen echte OSC-Daten an, ist die Abfrage unnötig und würde alles doppelt auslösen.
+            if (port == 0 || received) { polled.Clear(); continue; }
+            try
+            {
+                var avatar = await Read(port, "/avatar/change");
+                if (avatar != null && polled.TryGetValue("/avatar/change", out var last) && !last.Equals(avatar))
+                    polled.Clear(); // neuer Avatar: Werte nur merken, nichts auslösen
+                if (avatar != null) polled["/avatar/change"] = avatar;
+
+                foreach (var address in mappings.Select(m => m.Address).Distinct().ToArray())
+                {
+                    var value = await Read(port, address);
+                    if (value == null) { polled.Remove(address); continue; }
+                    bool known = polled.TryGetValue(address, out var old);
+                    polled[address] = value;
+                    if (!known || old.Equals(value)) continue;
+                    if (!announced) { announced = true; Log.Write("VRChat sendet nicht selbst, Werte werden abgefragt"); }
+                    Dispatch(address, value);
+                }
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException) { }
+            catch (Exception e) { Log.Write("Abfrage: " + e.Message); }
+        }
+    }
+
+    static async Task<object> Read(int port, string address)
+    {
+        using var response = await http.GetAsync($"http://127.0.0.1:{port}{address}");
+        if (!response.IsSuccessStatusCode) return null;
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        if (!json.RootElement.TryGetProperty("VALUE", out var values) || values.GetArrayLength() == 0) return null;
+        var v = values[0];
+        return v.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.Number => v.TryGetInt32(out int i) ? i : (object)(float)v.GetDouble(),
+            JsonValueKind.String => v.GetString(),
+            _ => null
+        };
+    }
+
     void Send(byte[] data, IPEndPoint to)
     {
         try { udp.Send(data, data.Length, to); }
@@ -143,6 +212,7 @@ public sealed class VrchatLink : IDisposable
         {
             service.RefreshServices();
             IPEndPoint found = null;
+            int foundHttp = 0;
             foreach (var profile in service.GetOSCQueryServices().ToArray())
             {
                 if (profile.name?.StartsWith("VRChat-Client") != true) continue;
@@ -150,10 +220,11 @@ public sealed class VrchatLink : IDisposable
                 {
                     var info = await Extensions.GetHostInfo(IPAddress.Loopback, profile.port)
                         .WaitAsync(TimeSpan.FromSeconds(2));
-                    if (info?.oscPort > 0) { found = new IPEndPoint(IPAddress.Loopback, info.oscPort); break; }
+                    if (info?.oscPort > 0) { found = new IPEndPoint(IPAddress.Loopback, info.oscPort); foundHttp = profile.port; break; }
                 }
                 catch (Exception) { /* alter Eintrag oder VRChat auf anderem Gerät */ }
             }
+            vrchatHttp = foundHttp;
             if (found?.Port == target?.Port) return;
             target = found;
             Log.Write(found == null ? "VRChat getrennt" : "VRChat gefunden, Port " + found.Port);
