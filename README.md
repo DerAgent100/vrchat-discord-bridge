@@ -31,7 +31,7 @@ VRChat  <-- OSC / OSCQuery -->  Brücke (Tray)  <-- WebSocket -->  Plugin in Dis
 2. Die Meldung **VRChat-Brücke installieren?** bestätigen. Darf Discord das Programm nicht starten,
    die genannte Datei einmal doppelklicken. Die Datei ist nicht signiert, Windows kann warnen.
 
-**Automatische Updates:** Die installierte Brücke (`%LOCALAPPDATA%ProgramsVRChatBridge`) prüft beim Start und
+**Automatische Updates:** Die installierte Brücke (`%LOCALAPPDATA%\Programs\VRChatBridge`) prüft beim Start und
 alle 6 Stunden das neueste GitHub-Release und installiert es **ohne Nachfrage**, samt Plugin-Datei.
 Läuft VRChat, wartet sie, bis es beendet ist. Die Prüfsumme schützt vor beschädigten Downloads,
 nicht vor einem übernommenen GitHub-Konto.
