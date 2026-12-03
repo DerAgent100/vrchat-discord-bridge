@@ -7,7 +7,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>VRChatBridge</AssemblyName>
     <RootNamespace>VRChatBridge</RootNamespace>
+    <Version>1.2.0</Version>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\plugin\VRChatBridge.plugin.js" LogicalName="VRChatBridge.plugin.js" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="VRChat.OSCQuery" Version="0.0.7" />
   </ItemGroup>

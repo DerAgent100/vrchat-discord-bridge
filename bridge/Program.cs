@@ -48,8 +48,8 @@ sealed class Tray : ApplicationContext
     public List<(string Id, string Label)> Channels { get; private set; } = new();
     MainForm form;
 
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string RunName = "VRChatDiscordBridge";
+    const string RunKey = Installer.RunKey;
+    const string RunName = Installer.RunName;
 
     readonly Control ui = new();
     readonly NotifyIcon icon = new() { Visible = true };
@@ -85,6 +85,7 @@ sealed class Tray : ApplicationContext
 
         Connect();
         if (showWindow) ShowWindow();
+        _ = Updater.Run(() => ui.BeginInvoke(Quit));
     }
 
     void ShowWindow()
@@ -315,6 +316,11 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Contains("--install") || Path.GetFileNameWithoutExtension(Environment.ProcessPath).StartsWith("VRChatBridge-Setup"))
+        {
+            Installer.Install();
+            return;
+        }
         using var single = new Mutex(true, "VRChatDiscordBridge", out bool first);
         if (!first) return;
         ApplicationConfiguration.Initialize();

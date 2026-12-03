@@ -2,11 +2,12 @@
  * @name VRChatBridge
  * @author DerAgent100
  * @description Steuert Mute, Deafen, Voice-Channels und Anrufe aus VRChat (braucht die VRChatBridge-Brücke).
- * @version 1.1.0
+ * @version 1.2.0
  * @source https://github.com/DerAgent100/vrchat-discord-bridge
  */
 
 const NAME = "VRChatBridge";
+const RELEASE = "https://github.com/DerAgent100/vrchat-discord-bridge/releases/latest/download/VRChatBridge-Setup.exe";
 const VOICE_TYPES = [2, 13];
 const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -52,6 +53,7 @@ module.exports = class VRChatBridge {
         this.stores.media.addChangeListener(this.onMedia);
         this.unpatch = BdApi.ContextMenu.patch("channel-context", (tree, props) => this.addMenu(tree, props));
         this.connect();
+        this.offerInstall();
     }
 
     stop() {
@@ -64,6 +66,61 @@ module.exports = class VRChatBridge {
         this.unpatch?.();
         this.toastNode?.remove();
         BdApi.DOM.removeStyle(NAME);
+    }
+
+    // ---- Erste Installation der Brücke ----
+
+    offerInstall() {
+        const path = require("path");
+        const local = path.join(BdApi.Plugins.folder, "..", "..", "..", "Local");
+        const installed = path.join(local, "Programs", "VRChatBridge", "VRChatBridge.exe");
+        if (require("fs").existsSync(installed)) return;
+        BdApi.UI.showConfirmationModal(
+            "VRChat-Brücke installieren?",
+            "Das Plugin braucht ein Zusatzprogramm. Es wird von GitHub geladen (ca. 60 MB), installiert, startet mit Windows und aktualisiert sich danach selbstständig im Hintergrund.",
+            { confirmText: "Installieren", cancelText: "Nicht jetzt", onConfirm: () => this.install(path.join(local, "Temp")) }
+        );
+    }
+
+    async install(folder) {
+        const toast = (text, type = "info") => BdApi.UI.showToast(text, { type, timeout: 8000 });
+        const download = async url => {
+            const response = await BdApi.Net.fetch(url, { timeout: 600000 });
+            if (!response.ok) throw new Error(`Download fehlgeschlagen (${response.status})`);
+            return response.arrayBuffer();
+        };
+        try {
+            toast("VRChat-Brücke wird geladen …");
+            const expected = new TextDecoder().decode(await download(`${RELEASE}.sha256`)).trim().split(/\s+/)[0].toLowerCase();
+            const data = await download(RELEASE);
+            const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), b => b.toString(16).padStart(2, "0")).join("");
+            if (hash !== expected) throw new Error("Prüfsumme stimmt nicht");
+            const file = require("path").join(folder, "VRChatBridge-Setup.exe");
+            require("fs").writeFileSync(file, new Uint8Array(data));
+            await this.launch(file);
+        } catch (error) {
+            console.error(`[${NAME}]`, error);
+            toast(`Installation fehlgeschlagen: ${error.message}`, "error");
+        }
+    }
+
+    // BetterDiscord schränkt das Starten von Programmen ein: Wege probieren, sonst selbst starten lassen.
+    async launch(file) {
+        try {
+            require("child_process").spawn(file, ["--install"], { detached: true, stdio: "ignore" }).unref();
+            return BdApi.UI.showToast("VRChat-Brücke wird installiert", { type: "success" });
+        } catch (error) {
+            console.warn(`[${NAME}] Direktstart nicht möglich:`, error.message);
+        }
+        BdApi.UI.showConfirmationModal(
+            "Ein Klick fehlt noch",
+            `Discord darf das Programm nicht selbst starten. Öffne diese Datei per Doppelklick, sie installiert sich dann:\n\n${file}`,
+            {
+                confirmText: "Ordner öffnen",
+                cancelText: "Schließen",
+                onConfirm: () => require("electron").shell?.openPath?.(require("path").dirname(file))
+            }
+        );
     }
 
     // ---- Verbindung zur Brücke ----
