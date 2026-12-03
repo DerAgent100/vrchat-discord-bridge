@@ -151,12 +151,22 @@ static class Installer
         catch (Exception e) { Log.Write("Verknüpfung nicht angelegt: " + e.Message); }
     }
 
+    /// Beim Start: ein veraltetes Plugin ersetzen, ein vom Nutzer entferntes nicht zurückholen.
+    public static void RefreshPlugin()
+    {
+        if (!IsInstalled) return;
+        try { WritePlugin(onlyExisting: true); }
+        catch (Exception e) { Log.Write("Plugin nicht aktualisiert: " + e.Message); }
+    }
+
     /// Legt das mitgelieferte Plugin in BetterDiscord ab, aber nie über eine neuere Version.
-    static void WritePlugin()
+    static void WritePlugin(bool onlyExisting = false)
     {
         var plugins = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BetterDiscord", "plugins");
         if (!Directory.Exists(plugins)) return;
         var file = Path.Combine(plugins, "VRChatBridge.plugin.js");
+
+        if (onlyExisting && !File.Exists(file)) return;
 
         using var stream = typeof(Installer).Assembly.GetManifestResourceStream("VRChatBridge.plugin.js");
         using var reader = new StreamReader(stream);

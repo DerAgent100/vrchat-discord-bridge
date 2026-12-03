@@ -339,6 +339,7 @@ static class Program
             show.Set();
             return;
         }
+        Installer.RefreshPlugin();
         ApplicationConfiguration.Initialize();
         var tray = new Tray(args.Contains("--fenster"));
         var waiting = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => tray.RequestWindow(), null, -1, false);

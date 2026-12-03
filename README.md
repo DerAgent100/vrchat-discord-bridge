@@ -37,6 +37,7 @@ Entfernt Programm, Autostart, Verknüpfung und Plugin; Einstellungen nur auf Wun
 
 **Automatische Updates:** Die installierte Brücke (`%LOCALAPPDATA%\Programs\VRChatBridge`) prüft beim Start und
 alle 6 Stunden das neueste GitHub-Release und installiert es **ohne Nachfrage**, samt Plugin-Datei.
+Bei jedem Start ersetzt sie außerdem ein veraltetes Plugin durch ihre Version.
 Läuft VRChat, wartet sie, bis es beendet ist. Die Prüfsumme schützt vor beschädigten Downloads,
 nicht vor einem übernommenen GitHub-Konto.
 
