@@ -214,8 +214,6 @@ static class Updater
                 if (Version.TryParse(tag.TrimStart('v'), out var latest) && latest > Current)
                 {
                     var file = await Download(http, tag);
-                    // Nicht mitten in einer VRChat-Runde neu starten.
-                    while (Process.GetProcessesByName("VRChat").Length > 0) await Task.Delay(TimeSpan.FromMinutes(1));
                     Log.Write("Update auf " + tag + " wird installiert");
                     Process.Start(new ProcessStartInfo(file, "--install") { UseShellExecute = true });
                     quit();
@@ -223,7 +221,8 @@ static class Updater
                 }
             }
             catch (Exception e) { Log.Write("Update-Prüfung: " + e.Message); }
-            await Task.Delay(TimeSpan.FromHours(6));
+            // Ohne Anmeldung erlaubt GitHub 60 Abfragen pro Stunde; das sind 12.
+            await Task.Delay(TimeSpan.FromMinutes(5));
         }
     }
 

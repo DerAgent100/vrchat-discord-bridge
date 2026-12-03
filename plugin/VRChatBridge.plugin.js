@@ -2,7 +2,7 @@
  * @name VRChatBridge
  * @author DerAgent100
  * @description Steuert Mute, Deafen, Voice-Channels und Anrufe aus VRChat (braucht die VRChatBridge-Brücke).
- * @version 1.2.2
+ * @version 1.2.3
  * @source https://github.com/DerAgent100/vrchat-discord-bridge
  */
 
