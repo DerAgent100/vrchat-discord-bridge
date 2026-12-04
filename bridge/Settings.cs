@@ -34,19 +34,31 @@ public sealed class Settings
     static string File => Path.Combine(Path.GetDirectoryName(Log.File), "einstellungen.json");
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
+    /// Dieselben Namen wie im Unity-Skript (unity/Editor/VRChatBridgeMenu.cs).
     public static List<Mapping> Defaults()
     {
         var list = new List<Mapping>
         {
-            new("DC/Mute", "Bool", 1, "mute"),
-            new("DC/Deafen", "Bool", 1, "deafen"),
-            new("DC/Hangup", "Bool", 1, "hangup")
+            new("DCMUTE", "Bool", 1, "mute"),
+            new("DiscordDeafen", "Bool", 1, "deafen"),
+            new("DCVC", "Int", 9, "hangup")
         };
-        for (int i = 1; i <= 8; i++) list.Add(new("DC/Fav", "Int", i, "fav" + i));
+        for (int i = 1; i <= 8; i++) list.Add(new("DCVC", "Int", i, "fav" + i));
         list.Add(new("DC/Call", "Int", 1, "accept"));
         list.Add(new("DC/Call", "Int", 2, "decline"));
         return list;
     }
+
+    /// Standard bis Version 1.2.4.
+    static IEnumerable<Mapping> OldDefaults() => new Mapping[]
+        {
+            new("DC/Mute", "Bool", 1, "mute"),
+            new("DC/Deafen", "Bool", 1, "deafen"),
+            new("DC/Hangup", "Bool", 1, "hangup")
+        }
+        .Concat(Enumerable.Range(1, 8).Select(i => new Mapping("DC/Fav", "Int", i, "fav" + i)))
+        .Append(new("DC/Call", "Int", 1, "accept"))
+        .Append(new("DC/Call", "Int", 2, "decline"));
 
     /// Liefert null, wenn die Liste gültig ist, sonst die Fehlermeldung.
     public static string Check(IReadOnlyList<Mapping> mappings)
@@ -75,6 +87,13 @@ public sealed class Settings
             var loaded = JsonSerializer.Deserialize<Settings>(System.IO.File.ReadAllText(File));
             if (loaded?.Mappings == null || loaded.Favorites == null || Check(loaded.Mappings) != null)
                 throw new InvalidDataException("Inhalt ungültig");
+            // Nie angepasste alte Standardwerte umstellen, eigene Zuordnungen bleiben.
+            if (loaded.Mappings.SequenceEqual(OldDefaults()))
+            {
+                loaded.Mappings = Defaults();
+                loaded.Save();
+                Log.Write("Parameter auf den neuen Standard umgestellt");
+            }
             return loaded;
         }
         catch (Exception e)

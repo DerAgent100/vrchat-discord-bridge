@@ -8,7 +8,7 @@
     <AssemblyName>VRChatBridge</AssemblyName>
     <RootNamespace>VRChatBridge</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.2.4</Version>
+    <Version>1.2.5</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\plugin\VRChatBridge.plugin.js" LogicalName="VRChatBridge.plugin.js" />

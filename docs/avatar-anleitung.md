@@ -10,7 +10,7 @@
 4. Hochladen, danach in VRChat **Options → OSC → Reset Config**.
 
 Das Skript nutzt `DCMUTE`, `DiscordDeafen`, `DCVC` (1–8 Favoriten, 9 Auflegen) und `DC/Call`.
-Genauso müssen die Einträge im Fenster der Brücke lauten. Die Standardnamen unten gelten nur für den Handaufbau.
+Das ist auch der Standard im Fenster der Brücke, dort ist nichts anzupassen.
 
 Die Namen unten sind der Standard. Im Fenster der Brücke (Tab **Parameter**) lassen sie sich ändern.
 
@@ -26,10 +26,9 @@ In den Expression Parameters anlegen. **Network Synced aus** (nur lokal nötig, 
 
 | Name | Typ | Standard |
 |---|---|---|
-| `DC/Mute` | Bool | false |
-| `DC/Deafen` | Bool | false |
-| `DC/Hangup` | Bool | false |
-| `DC/Fav` | Int | 0 |
+| `DCMUTE` | Bool | false |
+| `DiscordDeafen` | Bool | false |
+| `DCVC` | Int | 0 |
 | `DC/Call` | Int | 0 |
 
 Die Schreibweise muss exakt stimmen.
@@ -40,11 +39,11 @@ Neues Expressions Menu `Discord` mit drei Untermenüs:
 
 | Untermenü | Eintrag | Typ | Parameter | Wert |
 |---|---|---|---|---|
-| Audio | Mute | Toggle | `DC/Mute` | 1 |
-| Audio | Deafen | Toggle | `DC/Deafen` | 1 |
-| Channels | Auflegen | Button | `DC/Hangup` | 1 |
-| Channels | Platz 1 bis 7 | Button | `DC/Fav` | 1 bis 7 |
-| Channels → Weitere | Platz 8 | Button | `DC/Fav` | 8 |
+| Audio | Mute | Toggle | `DCMUTE` | 1 |
+| Audio | Deafen | Toggle | `DiscordDeafen` | 1 |
+| Channels | Auflegen | Button | `DCVC` | 9 |
+| Channels | Platz 1 bis 7 | Button | `DCVC` | 1 bis 7 |
+| Channels → Weitere | Platz 8 | Button | `DCVC` | 8 |
 | Anruf | Annehmen | Button | `DC/Call` | 1 |
 | Anruf | Ablehnen | Button | `DC/Call` | 2 |
 
